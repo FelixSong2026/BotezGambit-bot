@@ -36,13 +36,14 @@ STOCKFISH_PATH=/path/to/stockfish ./build/botez-gambit
 Add the wrapper executable to a chess GUI as a UCI engine. As White, it first
 tries `e2e4`, `d1h5`, and `h5f7` on its first three turns, checking legality
 against the opponent's replies. If the sequence is interrupted, it tries to
-leave its queen legally capturable during the first 10 plies. As Black, it uses
-that queen-blunder policy from the start. After the opening, or once the queen
-is gone, it forwards searches to Stockfish with a fixed 500 ms search limit per
-move. The limit overrides the GUI's or Lichess's clock settings. Searches use
-Stockfish's maximum skill setting and disable its strength limiter. Forced
-opening moves are played immediately; UCI analysis commands such as `go
-infinite` retain their requested behavior.
+leave its queen legally capturable during the first 10 plies. As Black, it
+opens the queen's diagonal with `...e6`, moves the queen toward `h4` as soon as
+legal, and avoids moving it again when no immediate capture is available.
+After the opening, or once the queen is gone, it forwards searches to Stockfish
+with a fixed 500 ms search limit per move. The limit overrides the GUI's or
+Lichess's clock settings. Searches use Stockfish's maximum skill setting and
+disable its strength limiter. Forced opening moves are played immediately; UCI
+analysis commands such as `go infinite` retain their requested behavior.
 
 ## Connect to Lichess
 

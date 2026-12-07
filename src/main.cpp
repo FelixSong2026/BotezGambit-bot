@@ -501,6 +501,35 @@ std::optional<std::string> opening_blunder(Stockfish& engine,
     return std::nullopt;
 }
 
+std::optional<std::string> black_opening_fallback(Stockfish& engine,
+                                                  const std::string& position) {
+    const auto ply = position_ply(position);
+    if (!ply || *ply >= kOpeningPlies) {
+        return std::nullopt;
+    }
+
+    const auto board = parse_fen(fen_from_debug(engine));
+    if (!board) {
+        throw std::runtime_error("Stockfish returned an invalid FEN for the current position");
+    }
+    if (board->white_to_move) {
+        return std::nullopt;
+    }
+    const auto queen_square = board->queen_square(false);
+    if (!queen_square) {
+        return std::nullopt;
+    }
+
+    const auto queen_name = square_name(*queen_square);
+    const auto legal = legal_moves(engine);
+    for (const auto& move : legal) {
+        if (move.substr(0, 2) != queen_name) {
+            return move;
+        }
+    }
+    return std::nullopt;
+}
+
 bool start_search(Stockfish& engine, const std::string& command, Input& input) {
     set_full_strength(engine);
     engine.send(command);
@@ -632,20 +661,26 @@ std::optional<std::string> forced_opening_move(Stockfish& engine,
         }
     }
 
-    std::string target;
+    std::vector<std::string> targets;
     if (moves.empty()) {
-        target = "e2e4";
+        targets = {"e2e4"};
     } else if (moves.size() == 2 && moves[0] == "e2e4") {
-        target = "d1h5";
+        targets = {"d1h5"};
     } else if (moves.size() == 4 && moves[0] == "e2e4" && moves[2] == "d1h5") {
-        target = "h5f7";
+        targets = {"h5f7"};
+    } else if (moves.size() == 1) {
+        targets = {"e7e6"};
+    } else if (moves.size() == 3 && moves[1] == "e7e6") {
+        targets = {"d8h4", "d8g5", "d8f6"};
     } else {
         return std::nullopt;
     }
 
     const auto legal = legal_moves(engine);
-    if (std::find(legal.begin(), legal.end(), target) != legal.end()) {
-        return target;
+    for (const auto& target : targets) {
+        if (std::find(legal.begin(), legal.end(), target) != legal.end()) {
+            return target;
+        }
     }
     return std::nullopt;
 }
@@ -703,6 +738,8 @@ bool play_game_state(Stockfish& engine, lichess::Client& client,
         move = *forced;
     } else if (const auto blunder = opening_blunder(engine, position)) {
         move = *blunder;
+    } else if (const auto fallback = black_opening_fallback(engine, position)) {
+        move = *fallback;
     } else {
         engine.send(position);
         move = engine_best_move(engine, game_go_command());
@@ -1057,6 +1094,10 @@ int main(int argc, char** argv) {
                         continue;
                     }
                     if (const auto move = opening_blunder(engine, position)) {
+                        std::cout << "bestmove " << *move << '\n' << std::flush;
+                        continue;
+                    }
+                    if (const auto move = black_opening_fallback(engine, position)) {
                         std::cout << "bestmove " << *move << '\n' << std::flush;
                         continue;
                     }
